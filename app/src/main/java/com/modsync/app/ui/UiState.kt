@@ -31,6 +31,7 @@ data class BrowserState(
     val servers: List<MtaServer> = emptyList(),
     val error: String? = null,
     val query: String = "",
+    val source: String? = null,
     val loadedAt: Long? = null,
 ) {
     fun filtered(): List<MtaServer> {

@@ -1,12 +1,14 @@
 package com.modsync.app.data
 
-/** Servidor vindo da lista pública de servidores. */
+/** Servidor vindo da lista mestra oficial do MTA (ASE ou JSON). */
 data class MtaServer(
     val name: String,
     val host: String,
     val port: Int = MtaProtocol.DEFAULT_GAME_PORT,
     val players: Int? = null,
     val maxPlayers: Int? = null,
+    val version: String? = null,
+    val passworded: Boolean = false,
 ) {
     val address: String get() = "$host:$port"
 
@@ -33,7 +35,7 @@ data class MtaServerDetails(
 ) {
     val connectUri: String get() = MtaProtocol.connectUri(hostForUri, gamePort)
 
-    // Preenchido pelo ViewModel com o host consultado (a resposta ASE não traz o IP).
+    // Preenchido pelo parser com o host consultado (a resposta ASE não traz o IP).
     var hostForUri: String = ""
 
     val playersLabel: String

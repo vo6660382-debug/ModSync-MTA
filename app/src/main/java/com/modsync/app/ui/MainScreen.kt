@@ -430,7 +430,7 @@ private fun BrowserSheetContent(
             Column(Modifier.weight(1f)) {
                 Text("Servidores MTA públicos", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Fonte: community.multitheftauto.com (v1.6)",
+                    text = browser.source ?: "Lista mestra oficial do MTA",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -520,7 +520,16 @@ private fun BrowserRow(server: MtaServer, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            if (server.passworded) {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = "Servidor com senha",
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Spacer(Modifier.width(2.dp))
             InfoPill(Icons.Default.People, server.playersLabel)
         }
     }

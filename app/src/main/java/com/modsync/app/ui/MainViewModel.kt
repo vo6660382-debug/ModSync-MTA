@@ -11,7 +11,7 @@ import com.modsync.app.data.MtaProtocol
 import com.modsync.app.data.MtaQuery
 import com.modsync.app.data.MtaServer
 import com.modsync.app.data.MtaServerDetails
-import com.modsync.app.data.MtaServerDirectory
+import com.modsync.app.data.MtaMasterList
 import com.modsync.app.data.ServerConfig
 import com.modsync.app.data.ServerConfigValidator
 import com.modsync.app.data.ServerSettingsStore
@@ -52,7 +52,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val downloader = ModDownloader(client, downloadDirectory)
     private val mtaQuery = MtaQuery()
-    private val directory = MtaServerDirectory()
+    private val masterList = MtaMasterList(client)
 
     private val savedConfig = settingsStore.load()
 
@@ -218,12 +218,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             try {
-                val servers = directory.fetch()
+                val result = masterList.fetch()
                 _state.update { s ->
                     s.copy(
                         browser = (s.browser ?: BrowserState()).copy(
                             loading = false,
-                            servers = servers,
+                            servers = result.servers,
+                            source = result.source.label,
                             error = null,
                             loadedAt = System.currentTimeMillis(),
                         )

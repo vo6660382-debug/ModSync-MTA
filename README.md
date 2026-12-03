@@ -12,7 +12,7 @@ cliente MTA e baixa os mods do servidor **com barra de progresso**.
 
 | Recurso | Detalhe |
 |---|---|
-| Buscar servidores | Lê a lista pública oficial (community.multitheftauto.com), filtrável por nome/IP |
+| Buscar servidores | Lista mestra oficial do MTA (ASE), filtrável por nome/IP |
 | Endereço manual | Campo de IP/host e porta, com validação |
 | Consulta do servidor | Protocolo **ASE** (UDP, porta +123) → nome, jogadores, versão, gamemode, mapa e senha |
 | Protocolos | Mostra `mtasa://ip:porta`, HTTP de recursos (`+2`) e ASE (`+123`) |
@@ -58,11 +58,20 @@ Pelo terminal:
 
 Os downloads vão para `Android/data/com.modsync.app/files/mods/`.
 
-## Lista de servidores
+## Lista mestra de servidores
 
-Fonte: `https://community.multitheftauto.com/index.php?p=servers`, que publica um bloco
-`schema.org` (`application/ld+json`) com nome, jogadores online e endereço de cada servidor.
-O parser lê esse bloco e, se ele mudar, cai num fallback por expressão regular.
+O app consulta a lista mestra oficial do MTA, no mesmo protocolo usado pelo cliente:
+
+| Ordem | Fonte | Formato |
+|---|---|---|
+| 1º | `https://master.multitheftauto.com/ase/mta/` | **ASE** binário, versão 2 (big-endian) |
+| 2º | `https://mtasa.com/api/` | JSON oficial (reserva, mesma base de dados) |
+
+O protocolo ASE devolve um cabeçalho (`u16 0` + `u16 versão 2` + flags + sequência +
+total), um bloco por servidor — IP, porta do jogo e campos conforme as flags (jogadores,
+máximo, nome, versão, senha) — e termina com o marcador `0x12345679`. O parser
+`AseMasterListParser` valida o marcador, respeita o tamanho de cada bloco e descarta
+registros com porta inválida; se o ASE falhar, a lista JSON entra automaticamente.
 
 ## Protocolo de mods (complemento)
 
@@ -114,7 +123,7 @@ app/src/main/java/com/modsync/app/
 │   ├── MtaProtocol.kt        # mtasa://, portas +2 e +123
 │   ├── MtaServer.kt          # modelos de servidor e detalhes
 │   ├── MtaQuery.kt           # consulta ASE (UDP) + parser
-│   ├── MtaServerDirectory.kt # lista pública (JSON-LD + fallback)
+│   ├── MtaMasterList.kt     # lista mestra oficial (ASE v2 + JSON)
 │   ├── ServerConfig.kt       # IP/porta, validação, manifesto e persistência
 │   ├── ManifestParser.kt     # JSON/texto, URLs relativas, path traversal
 │   ├── ModDownloader.kt      # OkHttp + Range + progresso + cancelamento
