@@ -1,0 +1,9 @@
+{
+  "server": "Servidor de Teste",
+  "version": "1.20.1",
+  "mods": [
+    { "name": "jei", "file": "jei-1.20.1.jar", "size": 2097152 },
+    { "name": "create", "file": "create-1.20.1.jar", "size": 5242880 },
+    { "name": "mod-menu", "file": "modmenu-1.20.1.jar", "size": 1048576 }
+  ]
+}

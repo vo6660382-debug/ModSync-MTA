@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Servidores de mods rodam normalmente em rede local, via HTTP puro.
+  O Android bloqueia tráfego em texto claro por padrão desde a API 28,
+  então liberamos isso explicitamente (e permitimos CAs do usuário para
+  servidores com certificado próprio).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
