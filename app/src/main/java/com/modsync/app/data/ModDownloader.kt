@@ -10,6 +10,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.security.MessageDigest
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Snapshot de progresso enviado para a UI a cada ~120 ms. */
@@ -88,18 +89,22 @@ class ModDownloader(
 
         mods.forEachIndexed { index, mod ->
             ensureActive()
-            val fileName = ManifestParser.sanitizeFileName(mod.name)
-                ?: throw IOException("Nome de arquivo inválido: ${mod.name}")
+            val fileName = ManifestParser.sanitizeFileName(mod.fileName)
+                ?: throw IOException("Nome de arquivo inválido: ${mod.fileName}")
 
             val target = File(destination, fileName)
             val part = File(destination, "$fileName.part")
 
             // Já baixado por completo? Pula.
-            if (target.exists() && mod.sizeBytes > 0 && target.length() == mod.sizeBytes) {
+            val targetHasExpectedSize = mod.sizeBytes <= 0L || target.length() == mod.sizeBytes
+            val targetHasExpectedHash = mod.sha1 == null || (target.exists() && sha1(target) == mod.sha1)
+            if (target.exists() && targetHasExpectedSize && targetHasExpectedHash && (mod.sizeBytes > 0L || mod.sha1 != null)) {
                 skipped += target
                 overallDone += target.length()
                 report(true, index, fileName, target.length(), target.length())
                 return@forEachIndexed
+            } else if (target.exists() && mod.sha1 != null && !targetHasExpectedHash) {
+                target.delete()
             }
 
             var existing = if (part.exists()) part.length() else 0L
@@ -156,6 +161,10 @@ class ModDownloader(
                                 "Tente novamente para retomar."
                         )
                     }
+                    if (mod.sha1 != null && sha1(part) != mod.sha1) {
+                        part.delete()
+                        throw IOException("SHA-1 não confere para $fileName. O arquivo parcial foi removido; tente novamente.")
+                    }
                     if (target.exists() && !target.delete()) {
                         throw IOException("Não foi possível substituir $fileName.")
                     }
@@ -176,6 +185,19 @@ class ModDownloader(
             totalBytes = saved.sumOf { it.length() },
             durationMs = System.currentTimeMillis() - startedAt,
         )
+    }
+
+    private fun sha1(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     companion object {

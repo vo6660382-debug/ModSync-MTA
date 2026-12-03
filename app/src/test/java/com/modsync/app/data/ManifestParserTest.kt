@@ -31,7 +31,29 @@ class ManifestParserTest {
         assertEquals("$baseUrl/mods/jei-1.20.1.jar", manifest.mods[0].url)
         assertEquals(2048L, manifest.mods[0].sizeBytes)
         assertEquals("$baseUrl/mods/create.jar", manifest.mods[1].url)
+        assertEquals("create", manifest.mods[1].name)
+        assertEquals("create.jar", manifest.mods[1].fileName)
         assertEquals("https://cdn.example.com/x.jar", manifest.mods[2].url)
+        assertEquals("x.jar", manifest.mods[2].fileName)
+    }
+
+    @Test
+    fun `aceita aliases de campos e hash sha1`() {
+        val json = """{"serverName":"Test","files":[{"name":"Texturas HD","download_url":"assets/hd.zip","size_bytes":42,"sha1":"0123456789012345678901234567890123456789"}]}"""
+        val manifest = ManifestParser.parse(json, baseUrl)
+        val mod = manifest.mods.single()
+
+        assertEquals("Test", manifest.serverName)
+        assertEquals("Texturas HD", mod.name)
+        assertEquals("hd.zip", mod.fileName)
+        assertEquals("$baseUrl/mods/assets/hd.zip", mod.url)
+        assertEquals(42L, mod.sizeBytes)
+        assertEquals("0123456789012345678901234567890123456789", mod.sha1)
+    }
+
+    @Test(expected = ManifestException::class)
+    fun `rejeita sha1 malformado`() {
+        ManifestParser.parse("""{"mods":[{"file":"a.jar","sha1":"abc"}]}""", baseUrl)
     }
 
     @Test

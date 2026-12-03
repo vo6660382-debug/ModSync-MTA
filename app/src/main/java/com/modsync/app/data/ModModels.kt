@@ -2,12 +2,15 @@ package com.modsync.app.data
 
 import java.util.Locale
 
-/** Um arquivo (.jar, .zip, config...) disponível no servidor. */
+/** Um arquivo (.jar, .zip, config...) anunciado no manifesto do servidor. */
 data class ModFile(
+    /** Nome amigável mostrado na lista; pode ser diferente do nome do arquivo. */
     val name: String,
     val url: String,
     val sizeBytes: Long = -1L,
     val sha1: String? = null,
+    /** Nome seguro gravado no disco. Por padrão preserva a compatibilidade com manifests antigos. */
+    val fileName: String = name,
 ) {
     val sizeLabel: String
         get() = if (sizeBytes > 0) formatBytes(sizeBytes) else "tamanho desconhecido"

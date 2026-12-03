@@ -18,7 +18,7 @@ cliente MTA e baixa os mods do servidor **com barra de progresso**.
 | Protocolos | Mostra `mtasa://ip:porta`, HTTP de recursos (`+2`) e ASE (`+123`) |
 | Abrir no jogo | Dispara a URI `mtasa://ip:porta` (cliente MTA:SA Mobile) ou copia o endereço |
 | Mods | Lê `/mods/manifest.json`, seleciona arquivos e baixa com progresso, velocidade e ETA |
-| Download | Retomada via HTTP `Range` + `.part`, cancelamento imediato, pula arquivos já completos |
+| Download | Retomada via HTTP `Range` + `.part`, cancelamento imediato e verificação SHA-1 opcional |
 | Segurança | Validação de host/porta e bloqueio de *path traversal* nos nomes de arquivo |
 
 ## Portas do MTA:SA
@@ -95,11 +95,16 @@ GET http://<ip>:<porta+2>/mods/manifest.json
 
 | Campo  | Obrigatório | Descrição                                                        |
 |--------|-------------|------------------------------------------------------------------|
-| `name` | não         | Nome exibido; se vazio, usa `file`.                              |
-| `file` | sim*        | Nome do arquivo. Sem `url`, é resolvido para `/mods/<file>`.     |
-| `url`  | não         | Caminho relativo ou URL absoluta.                                |
-| `size` | não         | Tamanho em bytes — barra determinística e "já baixado".          |
-| `sha1` | não         | Reservado para verificação de integridade.                       |
+| `name` | não         | Rótulo exibido; não substitui o nome do arquivo salvo.           |
+| `file` | sim*        | Nome do arquivo salvo. Sem `url`, é resolvido para `/mods/<file>`. |
+| `url`  | não         | Caminho relativo, caminho iniciado por `/` ou URL absoluta. Quando omitido, usa `file`. |
+| `size` | não         | Tamanho em bytes — valida o download e identifica arquivos completos. |
+| `sha1` | não         | SHA-1 hexadecimal de 40 caracteres, validado após o download e ao reutilizar arquivo. |
+
+Também são aceitos `files` no lugar de `mods`, `filename`/`fileName`, `downloadUrl`/`download_url`,
+`sizeBytes`/`size_bytes` e `serverName`. Se o item não informar `file`, o app extrai o nome do
+caminho da URL; nomes amigáveis (`name`) permanecem apenas na interface. URLs relativas sem `/`
+são resolvidas sob `/mods/`.
 
 Também aceita texto puro (uma linha por arquivo: `nome.jar` ou `Nome|nome.jar`) e responde
 com `Accept-Ranges: bytes` para a retomada funcionar.

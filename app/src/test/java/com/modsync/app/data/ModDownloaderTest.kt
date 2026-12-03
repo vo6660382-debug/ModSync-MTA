@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
 
 class ModDownloaderTest {
 
@@ -101,5 +102,34 @@ class ModDownloaderTest {
 
         assertTrue(result.files.isEmpty())
         assertEquals(1, result.skipped.size)
+    }
+
+    @Test
+    fun `usa fileName e aceita checksum valido`() = runBlocking {
+        val sha1 = MessageDigest.getInstance("SHA-1").digest(payload)
+            .joinToString("") { "%02x".format(it) }
+        val downloader = ModDownloader(OkHttpClient(), directory)
+
+        val result = downloader.download(
+            listOf(ModFile(name = "Pacote de skins", fileName = "skins.zip", url = url(), sha1 = sha1))
+        ) {}
+
+        assertEquals("skins.zip", result.files.single().name)
+        assertTrue(payload.contentEquals(result.files.single().readBytes()))
+    }
+
+    @Test
+    fun `descarta arquivo quando checksum nao confere`() = runBlocking {
+        val downloader = ModDownloader(OkHttpClient(), directory)
+        try {
+            downloader.download(
+                listOf(ModFile(name = "a.jar", url = url(), sha1 = "0".repeat(40)))
+            ) {}
+            throw AssertionError("Deveria rejeitar checksum incorreto")
+        } catch (error: java.io.IOException) {
+            assertTrue(error.message!!.contains("SHA-1"))
+            assertTrue(!File(directory, "a.jar").exists())
+            assertTrue(!File(directory, "a.jar.part").exists())
+        }
     }
 }

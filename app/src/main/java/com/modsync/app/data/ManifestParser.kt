@@ -3,6 +3,7 @@ package com.modsync.app.data
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.net.URL
 import java.net.URLDecoder
 
 /**
@@ -62,17 +63,28 @@ object ManifestParser {
         val mods = (0 until array.length()).mapNotNull { index ->
             when (val item = array.opt(index)) {
                 is JSONObject -> {
-                    val file = item.optString("file").ifBlank { item.optString("name") }
-                    val url = item.optString("url").ifBlank { item.optString("path").ifBlank { file } }
+                    val explicitFile = item.firstString("file", "filename", "fileName")
+                    val label = item.firstString("name", "title")
+                    val url = item.firstString("url", "downloadUrl", "download_url", "path")
+                        .ifBlank { explicitFile.ifBlank { label } }
                     if (url.isBlank()) {
                         null
                     } else {
-                        buildMod(
-                            rawName = file.ifBlank { url },
-                            rawUrl = url,
-                            size = item.optLong("size", -1L),
-                            sha1 = item.optString("sha1").ifBlank { null },
-                            baseUrl = baseUrl,
+                        val resolved = resolveUrl(url, baseUrl)
+                        val urlFileName = URL(resolved).path.substringAfterLast('/').takeIf { it.isNotBlank() }
+                        val rawFileName = explicitFile.ifBlank { urlFileName ?: label }
+                        val safeFileName = sanitizeFileName(rawFileName)
+                            ?: throw ManifestException("Nome de arquivo inválido no manifesto: \"$rawFileName\"")
+                        val sha1 = item.firstString("sha1", "sha-1").lowercase().takeIf { it.isNotBlank() }
+                        if (sha1 != null && !sha1.matches(Regex("[a-f0-9]{40}"))) {
+                            throw ManifestException("SHA-1 inválido para $safeFileName.")
+                        }
+                        ModFile(
+                            name = label.ifBlank { safeFileName },
+                            fileName = safeFileName,
+                            url = resolved,
+                            sizeBytes = item.optLong("size", item.optLong("sizeBytes", item.optLong("size_bytes", -1L))),
+                            sha1 = sha1,
                         )
                     }
                 }
@@ -82,11 +94,17 @@ object ManifestParser {
         }
 
         return ModManifest(
-            serverName = root.optString("server").ifBlank { root.optString("name") }.ifBlank { "Servidor" },
-            version = root.optString("version").ifBlank { null },
+            serverName = root.firstString("server", "serverName", "name").ifBlank { "Servidor" },
+            version = root.firstString("version").ifBlank { null },
             mods = mods.distinctBy { it.url },
         )
     }
+
+    private fun JSONObject.firstString(vararg keys: String): String = keys
+        .asSequence()
+        .map { optString(it).trim() }
+        .firstOrNull { it.isNotBlank() }
+        .orEmpty()
 
     private fun parsePlainText(text: String, baseUrl: String): ModManifest {
         val mods = text.lineSequence()
@@ -104,19 +122,24 @@ object ManifestParser {
 
     private fun buildMod(rawName: String, rawUrl: String, size: Long, sha1: String?, baseUrl: String): ModFile {
         val url = resolveUrl(rawUrl, baseUrl)
-        val candidate = rawName.ifBlank { url.substringAfterLast('/') }
+        val candidate = rawName.ifBlank { URL(url).path.substringAfterLast('/') }
         val name = sanitizeFileName(candidate)
             ?: throw ManifestException("Nome de arquivo inválido no manifesto: \"$rawName\"")
-        return ModFile(name = name, url = url, sizeBytes = size, sha1 = sha1)
+        return ModFile(name = name, fileName = name, url = url, sizeBytes = size, sha1 = sha1)
     }
 
     fun resolveUrl(raw: String, baseUrl: String): String {
         val value = raw.trim()
         if (value.isEmpty()) throw ManifestException("O manifesto contém uma URL vazia.")
-        return when {
-            value.startsWith("http://") || value.startsWith("https://") -> value
-            value.startsWith("/") -> baseUrl + value
-            else -> "$baseUrl/mods/$value"
+        return try {
+            when {
+                value.startsWith("http://", true) || value.startsWith("https://", true) -> URL(value).toString()
+                value.startsWith("//") -> URL(URL(baseUrl), value).toString()
+                value.startsWith("/") -> URL(baseUrl).toExternalForm().trimEnd('/') + value
+                else -> URL(URL(URL(baseUrl).toExternalForm().trimEnd('/') + "/mods/"), value).toString()
+            }
+        } catch (_: Exception) {
+            throw ManifestException("URL inválida no manifesto: \"$raw\"")
         }
     }
 
